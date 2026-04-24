@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Breast Cancer Classifier: IDC vs Non-IDC</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            color: #333;
+            background-color: #f4f7f6;
+        }
+        h1, h2 { color: #2c3e50; }
+        .container {
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .info-section {
+            background: #e9f2f9;
+            padding: 20px;
+            border-left: 5px solid #3498db;
+            margin-bottom: 30px;
+        }
+        .main-section {
+            border: 2px dashed #bdc3c7;
+            padding: 20px;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .form-group { margin-bottom: 20px; }
+        label { font-weight: bold; display: block; margin-bottom: 5px; }
+        .radio-group label { font-weight: normal; display: inline; margin-right: 15px; }
+        
+        button {
+            background: #2ecc71;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 16px;
+            font-weight: bold;
+            width: 100%;
+        }
+        button:hover { background: #27ae60; }
+        
+        #result-box {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            text-align: center;
+            font-size: 1.2em;
+            font-weight: bold;
+            display: none;
+        }
+        .positive { background: #fadbd8; color: #c0392b; border: 1px solid #e74c3c; }
+        .negative { background: #d5f5e3; color: #27ae60; border: 1px solid #2ecc71; }
+        
+        footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 0.9em;
+            color: #7f8c8d;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Breast Cancer Histopathology Classifier</h1>
+
+    <div class="info-section">
+        <h2>About Breast Cancer & IDC</h2>
+        <p><strong>Statistics:</strong> Breast cancer is the most commonly diagnosed cancer globally. Histopathological analysis is the gold standard for accurate diagnosis and grading.</p>
+        <p><strong>IDC (Invasive Ductal Carcinoma):</strong> The most common type of breast cancer, representing roughly 80% of all diagnoses. "Invasive" means the abnormal cancer cells have broken through the milk duct wall and spread into the surrounding breast tissue.</p>
+        <p><strong>Non-IDC:</strong> Includes conditions like DCIS (Ductal Carcinoma In Situ), which is considered a non-invasive or "Stage 0" breast cancer. The cells remain confined to the ducts.</p>
+    </div>
+
+    <div class="main-section">
+        <h2>Diagnostic Portal</h2>
+        <form id="prediction-form">
+            
+            <div class="form-group">
+                <label for="image-upload">1. Upload H&E Stained Image:</label>
+                <input type="file" id="image-upload" accept="image/png, image/jpeg, image/jpg" required>
+            </div>
+
+            <div class="form-group radio-group">
+                <label>2. Select Model Architecture:</label><br>
+                <input type="radio" id="convnext" name="model_choice" value="convnext" checked>
+                <label for="convnext">ConvNext</label>
+                
+                <input type="radio" id="vit" name="model_choice" value="vit">
+                <label for="vit">Vision Transformer (ViT)</label>
+            </div>
+
+            <button type="submit" id="predict-btn">Analyze Image</button>
+        </form>
+
+        <div id="result-box"></div>
+    </div>
+
+    <footer>
+        made by Srishti Prakash Vishwakarma
+    </footer>
+</div>
+
+<script>
+    document.getElementById('prediction-form').addEventListener('submit', async function(e) {
+        e.preventDefault(); // Stop the page from reloading
+        
+        const fileInput = document.getElementById('image-upload');
+        const resultBox = document.getElementById('result-box');
+        const predictBtn = document.getElementById('predict-btn');
+        
+        // Find which radio button is selected
+        const modelChoice = document.querySelector('input[name="model_choice"]:checked').value;
+        
+        if (fileInput.files.length === 0) {
+            alert("Please select an image first.");
+            return;
+        }
+
+        // Prepare the data to send to FastAPI
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+        formData.append("model_choice", modelChoice);
+
+        // Update UI to show loading state
+        predictBtn.innerText = "Analyzing... Please wait";
+        predictBtn.style.background = "#95a5a6";
+        resultBox.style.display = "none";
+        resultBox.className = ""; 
+
+        try {
+            // Send the POST request to FastAPI
+            const response = await fetch("/predict", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await response.json();
+
+            // Display the result
+            resultBox.style.display = "block";
+            resultBox.innerText = `Prediction: ${data.prediction} \n(Model: ${data.model_used})`;
+            
+            // Change color based on result (Assuming your API returns these strings)
+            if (data.prediction.includes("IDC Positive")) {
+                resultBox.classList.add("positive");
+            } else {
+                resultBox.classList.add("negative");
+            }
+
+        } catch (error) {
+            console.error("Error:", error);
+            resultBox.style.display = "block";
+            resultBox.innerText = "An error occurred while connecting to the server.";
+            resultBox.style.background = "#f2dede";
+            resultBox.style.color = "#a94442";
+        } finally {
+            // Reset button
+            predictBtn.innerText = "Analyze Image";
+            predictBtn.style.background = "#2ecc71";
+        }
+    });
+</script>
+
+</body>
+</html>
